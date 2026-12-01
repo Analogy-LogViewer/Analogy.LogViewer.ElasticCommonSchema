@@ -1,24 +1,32 @@
 ﻿using Analogy.LogViewer.Template.Managers;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
 using System;
 using System.IO;
+using System.Text.Json;
 
 namespace Analogy.LogViewer.ElasticCommonSchema.Managers
 {
     public class UserSettingsManager
     {
-        private static readonly Lazy<UserSettingsManager> _instance =
-            new Lazy<UserSettingsManager>(() => new UserSettingsManager());
-        public static UserSettingsManager UserSettings { get; set; } = _instance.Value;
+        private static readonly Lazy<UserSettingsManager> Instance = new Lazy<UserSettingsManager>(() => new UserSettingsManager());
+        private static readonly JsonSerializerOptions SerializerOptions = new JsonSerializerOptions
+        {
+            AllowTrailingCommas = true,
+            PropertyNameCaseInsensitive = true,
+            ReadCommentHandling = JsonCommentHandling.Skip,
+        };
+        private static readonly ECSSettingsWinFormsJsonSerializerContext SerializerContext = new ECSSettingsWinFormsJsonSerializerContext(SerializerOptions);
+
+        public static UserSettingsManager UserSettings { get; set; } = Instance.Value;
+
         private string LocalSettingFileName { get; } = "Analogy.ElasticCommonSchema.Settings.json";
 
         public string SerilogPerUserFileSetting => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Analogy.LogViewer", LocalSettingFileName);
-        public ECSSettings Settings { get; set; }
+
+        public ECSSettings Settings { get; set; } = new ECSSettings();
 
         public UserSettingsManager()
         {
-            //check if local file exist:
             var loaded = LoadFileSettings(LocalSettingFileName, true);
             if (!loaded)
             {
@@ -32,40 +40,24 @@ namespace Analogy.LogViewer.ElasticCommonSchema.Managers
             {
                 try
                 {
-                    var settings = new JsonSerializerSettings
-                    {
-                        ObjectCreationHandling = ObjectCreationHandling.Replace,
-                    };
                     string data = File.ReadAllText(localSettingFileName);
-                    Settings = JsonConvert.DeserializeObject<ECSSettings>(data, settings);
-                    if (string.IsNullOrEmpty(Settings.FileOpenDialogFilters))
-                    {
-                        Settings.FileOpenDialogFilters = "All Supported formats (*.Clef;*.log;*.gz)|*.clef;*.log;*.gz|Clef format (*.clef)|*.clef|Plain log text file (*.log)|*.log|GZIP file (*.gz)|*.gz";
-                    }
+                    Settings = JsonSerializer.Deserialize(data, SerializerContext.ECSSettings) ?? new ECSSettings();
+                    EnsureDefaultSettings();
                     return true;
                 }
                 catch (Exception ex)
                 {
                     LogManager.Instance.LogWarning($"Error loading user setting file: {ex.Message}", "Analogy Serilog Parser");
                     Settings = new ECSSettings();
-                    if (string.IsNullOrEmpty(Settings.FileOpenDialogFilters))
-                    {
-                        Settings.FileOpenDialogFilters = "All Supported formats (*.Clef;*.log;*.gz)|*.clef;*.log;*.gz|Clef format (*.clef)|*.clef|Plain log text file (*.log)|*.log|GZIP file (*.gz)|*.gz";
-                    }
+                    EnsureDefaultSettings();
                     return true;
                 }
             }
-            else
+
+            if (!optional)
             {
-                if (!optional)
-                {
-                    Settings = new ECSSettings();
-                    if (string.IsNullOrEmpty(Settings.FileOpenDialogFilters))
-                    {
-                        Settings.FileOpenDialogFilters = "All Supported formats (*.Clef;*.log;*.gz)|*.clef;*.log;*.gz|Clef format (*.clef)|*.clef|Plain log text file (*.log)|*.log|GZIP file (*.gz)|*.gz";
-                    }
-                    return false;
-                }
+                Settings = new ECSSettings();
+                EnsureDefaultSettings();
             }
 
             return false;
@@ -86,11 +78,20 @@ namespace Analogy.LogViewer.ElasticCommonSchema.Managers
                         LogManager.Instance.LogError($"Error deleting local file: {e.Message}");
                     }
                 }
-                File.WriteAllText(SerilogPerUserFileSetting, JsonConvert.SerializeObject(Settings));
+
+                File.WriteAllText(SerilogPerUserFileSetting, JsonSerializer.Serialize(Settings, SerializerContext.ECSSettings));
             }
             catch (Exception e)
             {
                 LogManager.Instance.LogError(e, "Error saving settings: " + e.Message);
+            }
+        }
+
+        private void EnsureDefaultSettings()
+        {
+            if (string.IsNullOrEmpty(Settings.FileOpenDialogFilters))
+            {
+                Settings.FileOpenDialogFilters = "All Supported formats (*.Clef;*.log;*.gz)|*.clef;*.log;*.gz|Clef format (*.clef)|*.clef|Plain log text file (*.log)|*.log|GZIP file (*.gz)|*.gz";
             }
         }
     }

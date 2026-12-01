@@ -28,6 +28,9 @@
 		<!--<SourceRoot Include="$(MSBuildThisFileDirectory)/" />-->
 		<AdditionalFiles Include="$(MSBuildThisFileDirectory)/BannedSymbols.txt" Link="Properties/BannedSymbols.txt" />
 	</ItemGroup>
+	<ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
+		<PackageReference Include="System.Text.Json" />
+	</ItemGroup>
 	<!-- Analyzers (Roslyn, Meziantou, StyleCop, ...) -->
 	<ItemGroup>
 		<PackageReference Include="Microsoft.CodeAnalysis.CSharp.CodeStyle">

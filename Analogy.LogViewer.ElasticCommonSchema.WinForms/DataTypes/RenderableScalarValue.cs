@@ -7,9 +7,9 @@ namespace Analogy.LogViewer.ElasticCommonSchema.DataTypes
 {
     public class RenderableScalarValue : ScalarValue
     {
-        private readonly Dictionary<string, string> _renderings = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> renderings = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        public RenderableScalarValue(object value, List<Rendering> renderings)
+        public RenderableScalarValue(object? value, List<Rendering> renderings)
             : base(value)
         {
             if (renderings == null)
@@ -19,21 +19,19 @@ namespace Analogy.LogViewer.ElasticCommonSchema.DataTypes
 
             foreach (var rendering in renderings)
             {
-                _renderings[rendering.Format] = rendering.Rendered;
+                this.renderings[rendering.Format] = rendering.Rendered;
             }
         }
 
-        public override void Render(TextWriter output, string format = null, IFormatProvider formatProvider = null)
+        public override void Render(TextWriter output, string? format = null, IFormatProvider? formatProvider = null)
         {
-            string rendering;
-            if (format != null && _renderings.TryGetValue(format, out rendering))
+            if (format != null && renderings.TryGetValue(format, out var rendering))
             {
                 output.Write(rendering);
+                return;
             }
-            else
-            {
-                base.Render(output, format, formatProvider);
-            }
+
+            base.Render(output, format, formatProvider);
         }
     }
 }

@@ -10,14 +10,16 @@ using System.IO;
 
 namespace Analogy.LogViewer.ElasticCommonSchema
 {
-   public class AnalogySink : ILogEventSink
+    public class AnalogySink : ILogEventSink
     {
-        public readonly ITextFormatter _textFormatter;
-        public static string output = string.Empty;
+        private readonly ITextFormatter textFormatter;
+
         public AnalogySink(ITextFormatter textFormatter)
         {
-            _textFormatter = textFormatter ?? throw new ArgumentNullException(nameof(textFormatter));
+            this.textFormatter = textFormatter ?? throw new ArgumentNullException(nameof(textFormatter));
         }
+
+        public static string Output { get; private set; } = string.Empty;
 
         public void Emit(LogEvent logEvent)
         {
@@ -26,13 +28,13 @@ namespace Analogy.LogViewer.ElasticCommonSchema
                 throw new ArgumentNullException(nameof(logEvent));
             }
 
-            var sr = new StringWriter();
-            _textFormatter.Format(logEvent, sr);
-            output = sr.ToString().Trim();
+            using StringWriter stringWriter = new StringWriter();
+            textFormatter.Format(logEvent, stringWriter);
+            Output = stringWriter.ToString().Trim();
         }
     }
 
-   public static class LoggerConfigurationExtensions
+    public static class LoggerConfigurationExtensions
     {
         private const string DefaultOutputTemplate = "{Message}{NewLine}{Exception}";
 
@@ -52,8 +54,8 @@ namespace Analogy.LogViewer.ElasticCommonSchema
             this LoggerSinkConfiguration sinkConfiguration,
             LogEventLevel restrictedToMinimumLevel = LevelAlias.Minimum,
             string outputTemplate = DefaultOutputTemplate,
-            IFormatProvider formatProvider = null,
-            LoggingLevelSwitch levelSwitch = null)
+            IFormatProvider? formatProvider = null,
+            LoggingLevelSwitch? levelSwitch = null)
         {
             if (sinkConfiguration == null)
             {
@@ -85,7 +87,7 @@ namespace Analogy.LogViewer.ElasticCommonSchema
             this LoggerSinkConfiguration sinkConfiguration,
             ITextFormatter formatter,
             LogEventLevel restrictedToMinimumLevel = LevelAlias.Minimum,
-            LoggingLevelSwitch levelSwitch = null)
+            LoggingLevelSwitch? levelSwitch = null)
         {
             if (sinkConfiguration == null)
             {

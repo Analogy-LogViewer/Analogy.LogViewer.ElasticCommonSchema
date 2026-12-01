@@ -1,16 +1,25 @@
 ﻿using Analogy.LogViewer.ElasticCommonSchema.Managers;
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Windows.Forms;
 
 namespace Analogy.LogViewer.ElasticCommonSchema.UserControls
 {
     public partial class ECSUCSettings : UserControl
     {
+        private static readonly JsonSerializerOptions SerializerOptions = new JsonSerializerOptions
+        {
+            AllowTrailingCommas = true,
+            PropertyNameCaseInsensitive = true,
+            ReadCommentHandling = JsonCommentHandling.Skip,
+        };
+        private static readonly ECSSettingsWinFormsJsonSerializerContext SerializerContext = new ECSSettingsWinFormsJsonSerializerContext(SerializerOptions);
+
         private ECSSettings Settings => UserSettingsManager.UserSettings.Settings;
+
         public ECSUCSettings()
         {
             InitializeComponent();
@@ -20,6 +29,7 @@ namespace Analogy.LogViewer.ElasticCommonSchema.UserControls
         {
             SaveSettings();
         }
+
         public void SaveSettings()
         {
             Settings.ShowAllColumnsFromMetaDataField = cbShowAllMetadataFields.Checked;
@@ -38,7 +48,7 @@ namespace Analogy.LogViewer.ElasticCommonSchema.UserControls
                 SaveSettings();
                 try
                 {
-                    File.WriteAllText(saveFileDialog.FileName, JsonConvert.SerializeObject(Settings));
+                    File.WriteAllText(saveFileDialog.FileName, JsonSerializer.Serialize(Settings, SerializerContext.ECSSettings));
                     MessageBox.Show("File Saved", @"Export settings", MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                 }
@@ -61,7 +71,7 @@ namespace Analogy.LogViewer.ElasticCommonSchema.UserControls
                 try
                 {
                     var json = File.ReadAllText(openFileDialog1.FileName);
-                    ECSSettings settings = JsonConvert.DeserializeObject<ECSSettings>(json);
+                    ECSSettings settings = JsonSerializer.Deserialize(json, SerializerContext.ECSSettings) ?? new ECSSettings();
                     LoadSettings(settings);
                     MessageBox.Show("File Imported. Save settings if desired", @"Import settings", MessageBoxButtons.OK,
                         MessageBoxIcon.Information);

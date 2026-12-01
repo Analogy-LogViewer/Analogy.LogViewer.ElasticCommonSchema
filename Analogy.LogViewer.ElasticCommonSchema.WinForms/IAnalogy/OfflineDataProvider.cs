@@ -20,39 +20,46 @@ namespace Analogy.LogViewer.ElasticCommonSchema.IAnalogy
     public class OfflineDataProvider : OfflineDataProviderWinForms
     {
         public override Guid Id { get; set; } = new Guid("1e3e3bb2-3130-4311-8c47-740a5f692d6d");
-        public override Image LargeImage { get; set; } = Resources.AnalogyECS32x32;
-        public override Image SmallImage { get; set; } = Resources.AnalogyECS16x16;
-        public override string OptionalTitle { get; set; } = "Elastic Common Schema parser";
+        public override Image? LargeImage { get; set; } = Resources.AnalogyECS32x32;
+        public override Image? SmallImage { get; set; } = Resources.AnalogyECS16x16;
+        public override string? OptionalTitle { get; set; } = "Elastic Common Schema parser";
         public override bool CanSaveToLogFile { get; set; }
         public override string FileOpenDialogFilters { get; set; } = UserSettingsManager.UserSettings.Settings.FileOpenDialogFilters;
         public override string FileSaveDialogFilters { get; set; } = string.Empty;
         public override IEnumerable<string> SupportFormats { get; set; } = UserSettingsManager.UserSettings.Settings.SupportFormats;
         public override bool DisableFilePoolingOption { get; set; }
-
         public override string InitialFolderFullPath => Environment.CurrentDirectory;
+        public override bool UseCustomColors { get; set; }
+
         private EcsJsonFileParser EcsJsonFileParser { get; }
 
-        public override bool UseCustomColors { get; set; }
-        public override IEnumerable<(string OriginalHeader, string ReplacementHeader)> GetReplacementHeaders()
-            => Array.Empty<(string, string)>();
-
-        public override (Color BackgroundColor, Color ForegroundColor) GetColorForMessage(IAnalogyLogMessage logMessage)
-            => (Color.Empty, Color.Empty);
         public OfflineDataProvider()
         {
             EcsJsonFileParser = new EcsJsonFileParser(new JsonFormatMessageFields());
         }
+
+        public override IEnumerable<(string OriginalHeader, string ReplacementHeader)> GetReplacementHeaders()
+        {
+            return Array.Empty<(string, string)>();
+        }
+
+        public override (Color BackgroundColor, Color ForegroundColor) GetColorForMessage(IAnalogyLogMessage logMessage)
+        {
+            return (Color.Empty, Color.Empty);
+        }
+
         public override Task InitializeDataProvider(ILogger logger)
         {
             return base.InitializeDataProvider(logger);
         }
 
-        public override async Task<IEnumerable<IAnalogyLogMessage>> Process(string fileName, CancellationToken token, ILogMessageCreatedHandler messagesHandler)
+        public override async Task<IEnumerable<IAnalogyLogMessage>> Process(string fileName, ILogMessageCreatedHandler messagesHandler, CancellationToken token)
         {
             if (CanOpenFile(fileName))
             {
                 return await EcsJsonFileParser.Process(fileName, token, messagesHandler);
             }
+
             LogManager.Instance.LogError($"Unsupported File {fileName}", nameof(OfflineDataProvider));
             return new List<AnalogyLogMessage>(0);
         }
@@ -66,6 +73,7 @@ namespace Analogy.LogViewer.ElasticCommonSchema.IAnalogy
                     return true;
                 }
             }
+
             return false;
         }
 

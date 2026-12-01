@@ -12,10 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-using Newtonsoft.Json.Linq;
 using Serilog.Events;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 
 namespace Analogy.LogViewer.ElasticCommonSchema.DataTypes
 {
@@ -23,37 +24,55 @@ namespace Analogy.LogViewer.ElasticCommonSchema.DataTypes
     {
         private const string TypeTagPropertyName = "$type";
 
-        public static LogEventProperty CreateProperty(string name, JToken value, List<Rendering> renderings)
+        public static LogEventProperty CreateProperty(string name, JsonElement value, List<Rendering>? renderings)
         {
             return new LogEventProperty(name, CreatePropertyValue(value, renderings));
         }
 
-        private static LogEventPropertyValue CreatePropertyValue(JToken value, List<Rendering> renderings)
+        private static LogEventPropertyValue CreatePropertyValue(JsonElement value, List<Rendering>? renderings)
         {
-            if (value.Type == JTokenType.Null)
+            if (value.ValueKind == JsonValueKind.Null || value.ValueKind == JsonValueKind.Undefined)
             {
                 return new ScalarValue(null);
             }
 
-            if (value is JObject obj)
+            if (value.ValueKind == JsonValueKind.Object)
             {
-                JToken tt;
-                obj.TryGetValue(TypeTagPropertyName, out tt);
+                value.TryGetProperty(TypeTagPropertyName, out JsonElement typeTag);
                 return new StructureValue(
-                    obj.Properties().Where(kvp => kvp.Name != TypeTagPropertyName).Select(kvp => CreateProperty(kvp.Name, kvp.Value, null)),
-                    tt?.Value<string>());
+                    value.EnumerateObject()
+                        .Where(property => !string.Equals(property.Name, TypeTagPropertyName, StringComparison.Ordinal))
+                        .Select(property => CreateProperty(property.Name, property.Value, null)),
+                    typeTag.ValueKind == JsonValueKind.String ? typeTag.GetString() : null);
             }
 
-            if (value is JArray arr)
+            if (value.ValueKind == JsonValueKind.Array)
             {
-                return new SequenceValue(arr.Select(v => CreatePropertyValue(v, null)));
+                return new SequenceValue(value.EnumerateArray().Select(element => CreatePropertyValue(element, null)));
             }
 
-            var raw = value.Value<JValue>().Value;
+            var raw = GetScalarValue(value);
+            return renderings != null && renderings.Any()
+                ? new RenderableScalarValue(raw, renderings)
+                : new ScalarValue(raw);
+        }
 
-            return renderings != null && renderings.Any() ?
-                new RenderableScalarValue(raw, renderings) :
-                new ScalarValue(raw);
+        private static object? GetScalarValue(JsonElement value)
+        {
+            return value.ValueKind switch
+            {
+                JsonValueKind.String when value.TryGetDateTimeOffset(out DateTimeOffset offset) => offset,
+                JsonValueKind.String when value.TryGetDateTime(out DateTime time) => time,
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number when value.TryGetInt32(out int intValue) => intValue,
+                JsonValueKind.Number when value.TryGetInt64(out long longValue) => longValue,
+                JsonValueKind.Number when value.TryGetDecimal(out decimal decimalValue) => decimalValue,
+                JsonValueKind.Number when value.TryGetDouble(out double doubleValue) => doubleValue,
+                JsonValueKind.Number => value.GetRawText(),
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => value.ToString(),
+            };
         }
     }
 }
